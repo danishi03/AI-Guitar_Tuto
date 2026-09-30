@@ -7,22 +7,26 @@ def detect_pitch(audio, sample_rate):
     Detect the fundamental frequency of an audio signal.
     """
 
-    # Detect pitch using pYIN
+    # Guitar fundamentals span roughly 82 Hz (low E) to 1.3 kHz (high frets).
+    # A longer frame helps pYIN resolve low notes; the lower confidence cutoff
+    # accommodates short, decaying plucks captured by a built-in microphone.
     pitches, voiced_flag, voiced_prob = librosa.pyin(
         audio,
-        fmin=75,
-        fmax=1000,
-        sr=sample_rate
+        fmin=70,
+        fmax=1300,
+        sr=sample_rate,
+        frame_length=4096,
+        hop_length=512,
     )
 
-    # Keep only confidently voiced frames
+    # Keep voiced frames with moderate confidence. Require multiple frames so
+    # an isolated transient is not reported as a note.
     valid_pitches = pitches[
         (~np.isnan(pitches)) &
-        (voiced_prob > 0.7)
+        (voiced_prob >= 0.15)
     ]
 
-    # No valid pitch detected
-    if len(valid_pitches) == 0:
+    if len(valid_pitches) < 3:
         return None
 
     # Use the median to reduce occasional wrong detections
